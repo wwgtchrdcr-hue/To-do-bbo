@@ -220,8 +220,7 @@ body.nodock .toast{bottom:calc(28px + env(safe-area-inset-bottom))}
   <div class="inner">
     <div id="pv" class="pv"></div>
     <form id="qa" class="qa" autocomplete="off">
-      <button type="button" id="mic" class="mic" data-act="mic" aria-label="Dicter"></button>
-      <input id="qi" type="text" enterkeyhint="send" autocapitalize="sentences" autocorrect="on" placeholder="Dicter ou écrire une tâche…">
+      <input id="qi" type="text" enterkeyhint="send" autocapitalize="sentences" autocorrect="on" placeholder="Écris, ou dicte avec le 🎤 du clavier…">
       <button type="submit" id="send" class="send" aria-label="Ajouter"></button>
     </form>
   </div>
@@ -415,7 +414,7 @@ function parseImport(text,def,tiles){
 <script>
 'use strict';
 /* ===== Constantes & utilitaires ===== */
-const KEY='vignettes_bb_v1',PREV_KEY='vignettes_bb_v1_prev',VERSION='v1 · 28/11/2026';
+const KEY='vignettes_bb_v1',PREV_KEY='vignettes_bb_v1_prev',VERSION='v2 · 28/11/2026';
 const PALETTE=['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4','#64748B','#A16207','#6366F1'];
 const EMOJIS=['🏗️','🧱','🏭','🏛️','⚓','☢️','🔥','🚧','🚛','🧰','📋','🏠'];
 const $=(q,r)=>(r||document).querySelector(q);
@@ -515,7 +514,7 @@ function hintCard(){
   if(S.settings.hintOff)return '';
   return '<div class="hint"><b>Bien démarrer</b><ol>'
    +'<li>Crée tes chantiers avec <b>+ Nouveau chantier</b>. Ajoute leurs noms à l’oral et des mots-clés pour le rangement automatique.</li>'
-   +'<li>Dicte dans la barre du bas : « <i>Coriance, relancer le grutier vendredi 14h</i> ». La tâche est rangée et datée toute seule.</li>'
+   +'<li>Touche la barre du bas puis le 🎤 du clavier, et dis : « <i>Coriance, relancer le grutier vendredi 14h</i> ». La tâche est rangée et datée toute seule.</li>'
    +'<li>Pour que l’iPhone sonne : ⚙️ Réglages › Rappels iPhone (un raccourci à créer une fois).</li>'
    +'<li>💾 Fais une sauvegarde de temps en temps (Réglages).</li></ol>'
    +'<button class="btn sm" data-act="hint-off">Compris</button></div>';
@@ -646,7 +645,7 @@ function render(){
   APP.innerHTML=h;
   const c=dockCtx();DOCK.hidden=!c;document.body.classList.toggle('nodock',!c);
   if(c){const tl=c.tileId?tile(c.tileId):null;
-    QI.placeholder=c.mode==='note'?'Dicter une note pour '+tl.name+'…':(tl?'Tâche pour '+tl.name+'…':'Dicter ou écrire une tâche…');}
+    QI.placeholder=c.mode==='note'?'Dicter une note pour '+tl.name+'…':(tl?'Tâche pour '+tl.name+'… (🎤 du clavier)':'Écris, ou dicte avec le 🎤 du clavier…');}
   updatePreview();
 }
 function resolveDue(p,c){
@@ -818,22 +817,6 @@ function restoreFile(f){
 function restoreUndo(){try{const p=localStorage.getItem(PREV_KEY);if(!p)return;if(!confirm('Revenir aux données d’avant la restauration ?'))return;const cur=JSON.stringify(S);S=migrate(JSON.parse(p));localStorage.setItem(PREV_KEY,cur);save();render();toast('Retour arrière fait ✓');}catch(e){toast('Impossible');}}
 function emptyTrash(){const n=S.tasks.filter(t=>t.deleted).length+S.notes.filter(x=>x.deleted).length;if(!n)return;if(!confirm('Supprimer définitivement '+n+' élément'+(n>1?'s':'')+' ?\nCette action ne peut pas être annulée.'))return;S.tasks=S.tasks.filter(t=>!t.deleted);S.notes=S.notes.filter(x=>!x.deleted);save();render();toast('Corbeille vidée');}
 
-let rec=null;
-function mic(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,btn=$('#mic');
-  const fallback=()=>{QI.focus();toast('Touche le micro 🎤 du clavier pour dicter');};
-  if(!SR)return fallback();
-  if(rec){try{rec.stop();}catch(e){}return;}
-  try{
-    rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.continuous=false;
-    const base=QI.value.trim()?QI.value.trim()+' ':'';
-    rec.onresult=e=>{let txt='';for(let i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;QI.value=base+txt;updatePreview();};
-    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')fallback();else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Dictée interrompue');};
-    rec.onend=()=>{rec=null;btn.classList.remove('on');};
-    rec.start();btn.classList.add('on');
-  }catch(e){rec=null;btn.classList.remove('on');fallback();}
-}
-
 const ACT={
   go:el=>{location.hash=el.dataset.h||'';},
   tab:el=>{history.replaceState(null,'',el.dataset.h);render();},
@@ -856,7 +839,6 @@ const ACT={
   'step-toggle':el=>{const t=task(el.dataset.tid);if(!t)return;const s=t.steps.find(x=>x.id===el.dataset.sid);if(!s)return;s.done=!s.done;save();renderSteps(t);render();},
   'step-del':el=>{const t=task(el.dataset.tid);if(!t)return;t.steps=t.steps.filter(x=>x.id!==el.dataset.sid);save();renderSteps(t);render();},
   remind:el=>{const t=task(el.dataset.id);if(t)sendReminder(t);},
-  mic:()=>mic(),
   'hint-off':()=>{S.settings.hintOff=true;save();render();},
   'note-trash':el=>{const n=S.notes.find(x=>x.id===el.dataset.id);if(!n)return;n.deleted=true;n.deletedAt=Date.now();save();render();toast('Note à la corbeille',[{l:'Annuler',f:()=>{n.deleted=false;save();render();}}]);},
   'note2task':el=>{const n=S.notes.find(x=>x.id===el.dataset.id);if(!n)return;const p=parseInput(n.text,{tiles:activeTiles(),allowKw:false});
@@ -902,7 +884,7 @@ function toast(msg,acts){
 }
 
 /* ===== Démarrage ===== */
-$('#mic').innerHTML=I.mic;$('#send').innerHTML=I.send;
+$('#send').innerHTML=I.send;
 QI.addEventListener('input',updatePreview);
 $('#qa').addEventListener('submit',e=>{e.preventDefault();const v=QI.value.trim();if(!v)return;if(quickAdd(v)){QI.value='';updatePreview();}});
 window.addEventListener('hashchange',()=>{closeSheet(true);render();window.scrollTo(0,0);});
